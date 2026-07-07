@@ -1,0 +1,212 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  FOUNDER
+  ENTREPRENEUR
+  INVESTOR
+  MENTOR
+  INCUBATOR
+  ADMIN
+}
+
+model User {
+  id               String         @id @default(uuid())
+  email            String         @unique
+  password         String
+  role             Role           @default(FOUNDER)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  profile          Profile?
+  startups         Startup[]      @relation("FounderStartups")
+  meetingsAsHost   Meeting[]      @relation("HostMeetings")
+  meetingsAsGuest  Meeting[]      @relation("GuestMeetings")
+  messagesSent     Message[]      @relation("SentMessages")
+  messagesReceived Message[]      @relation("ReceivedMessages")
+  notifications    Notification[]
+  bookmarks        Bookmark[]
+  likes            Like[]
+  reviewsGiven     Review[]       @relation("ReviewsGiven")
+  reviewsReceived  Review[]       @relation("ReviewsReceived")
+  reports          Report[]
+  auditLogs        AuditLog[]
+}
+
+model Profile {
+  id                 String   @id @default(uuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName           String
+  avatarUrl          String?
+  bio                String?
+  company            String?
+  title              String?
+  industry           String?
+  location           String?
+  website            String?
+  linkedin           String?
+  skills             String[] @default([])
+  investorStage      String?  // e.g. PRE_SEED, SEED, SERIES_A
+  investorMinTicket  Float?
+  investorMaxTicket  Float?
+  mentorExpertise    String?
+  mentorAvailability String?
+}
+
+model Startup {
+  id              String      @id @default(uuid())
+  name            String
+  logoUrl         String?
+  founderId       String
+  founder         User        @relation("FounderStartups", fields: [founderId], references: [id], onDelete: Cascade)
+  industry        String
+  stage           String      // e.g. Idea, MVP, Growth, Scaling
+  fundingRequired Float
+  fundingRaised   Float       @default(0)
+  equityOffered   Float
+  location        String
+  website         String?
+  linkedin        String?
+  pitchDeckUrl    String?
+  businessModel   String?
+  problemStatement String?
+  solution        String?
+  marketSize      String?
+  competitors     String?
+  revenueModel    String?
+  isVerified      Boolean     @default(false)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  milestones      Milestone[]
+  likes           Like[]
+  bookmarks       Bookmark[]
+}
+
+model Milestone {
+  id          String   @id @default(uuid())
+  startupId   String
+  startup     Startup  @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  date        DateTime
+  status      String   @default("PLANNED") // PLANNED, IN_PROGRESS, COMPLETED
+}
+
+model Meeting {
+  id          String   @id @default(uuid())
+  hostId      String
+  host        User     @relation("HostMeetings", fields: [hostId], references: [id], onDelete: Cascade)
+  guestId     String
+  guest       User     @relation("GuestMeetings", fields: [guestId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  startTime   DateTime
+  endTime     DateTime
+  status      String   @default("PENDING") // PENDING, ACCEPTED, DECLINED, COMPLETED
+  meetingLink String?
+  createdAt   DateTime @default(now())
+}
+
+model Message {
+  id             String   @id @default(uuid())
+  senderId       String
+  sender         User     @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiverId     String
+  receiver       User     @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+  content        String
+  attachmentUrl  String?
+  attachmentName String?
+  isRead         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  content   String
+  type      String   @default("INFO") // INFO, MEETING, MESSAGE, ALERT
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Event {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  type        String   // HACKATHON, WEBINAR, PITCH_DAY, MEETUP
+  date        DateTime
+  location    String
+  link        String?
+  createdAt   DateTime @default(now())
+}
+
+model Resource {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  category    String   // GUIDE, TEMPLATE, LEGAL
+  content     String
+  fileUrl     String?
+  createdAt   DateTime @default(now())
+}
+
+model Bookmark {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startupId String
+  startup   Startup  @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, startupId])
+}
+
+model Like {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startupId String
+  startup   Startup  @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, startupId])
+}
+
+model Review {
+  id          String   @id @default(uuid())
+  reviewerId  String
+  reviewer    User     @relation("ReviewsGiven", fields: [reviewerId], references: [id], onDelete: Cascade)
+  mentorId    String
+  mentor      User     @relation("ReviewsReceived", fields: [mentorId], references: [id], onDelete: Cascade)
+  rating      Int
+  comment     String?
+  createdAt   DateTime @default(now())
+}
+
+model Report {
+  id          String   @id @default(uuid())
+  reporterId  String
+  reporter    User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType  String   // USER, STARTUP, EVENT
+  targetId    String
+  reason      String
+  status      String   @default("PENDING")
+  createdAt   DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  ipAddress String?
+  createdAt DateTime @default(now())
+}
